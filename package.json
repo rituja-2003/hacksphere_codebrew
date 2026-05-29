@@ -1,0 +1,48 @@
+{
+  "name": "logic-coach-vscode",
+  "displayName": "Logic Coach",
+  "description": "Real-time logical error analyzer and testcase evaluator for VS Code and LeetCode.",
+  "version": "2.1.0",
+  "publisher": "logic-coach",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Linters", "Testing", "Education"],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:logicCoach.evaluate",
+    "onCommand:logicCoach.showHealth"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "logicCoach.evaluate",
+        "title": "Logic Coach: Run All Test Cases + Evaluate"
+      },
+      {
+        "command": "logicCoach.showHealth",
+        "title": "Logic Coach: Show Logic Health Report"
+      }
+    ],
+    "configuration": {
+      "title": "Logic Coach",
+      "properties": {
+        "logicCoach.testcaseFile": {
+          "type": "string",
+          "default": ".logiccoach/testcases.json",
+          "description": "Path to testcase file relative to workspace root."
+        },
+        "logicCoach.timeoutMs": {
+          "type": "number",
+          "default": 5000,
+          "description": "Timeout for each testcase run."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node test/analyzer.test.js"
+  },
+  "devDependencies": {}
+}

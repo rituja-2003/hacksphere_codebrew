@@ -1,0 +1,446 @@
+/* =========================================
+   Global
+========================================= */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 400px;
+  min-height: 200px;
+  max-height: 600px;
+  overflow-y: auto;
+
+  margin: 0;
+  padding: 16px;
+
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+
+  background:
+    linear-gradient(
+      135deg,
+      #0f172a 0%,
+      #111827 100%
+    );
+
+  color: #e2e8f0;
+}
+
+/* =========================================
+   Scrollbar
+========================================= */
+
+body::-webkit-scrollbar,
+#result::-webkit-scrollbar {
+  width: 6px;
+}
+
+body::-webkit-scrollbar-track,
+#result::-webkit-scrollbar-track {
+  background: rgba(255,255,255,0.05);
+  border-radius: 10px;
+}
+
+body::-webkit-scrollbar-thumb,
+#result::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.22);
+  border-radius: 10px;
+}
+
+body::-webkit-scrollbar-thumb:hover,
+#result::-webkit-scrollbar-thumb:hover {
+  background: rgba(255,255,255,0.38);
+}
+
+/* =========================================
+   Header
+========================================= */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 16px;
+}
+
+.logo-box {
+  display: flex;
+  flex-direction: column;
+}
+
+h2 {
+  margin: 0;
+
+  font-size: 24px;
+  font-weight: 700;
+
+  background:
+    linear-gradient(
+      135deg,
+      #a78bfa,
+      #06b6d4
+    );
+
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+
+  letter-spacing: 0.3px;
+}
+
+.subtitle {
+  margin-top: 4px;
+
+  color: #94a3b8;
+
+  font-size: 12px;
+}
+
+/* =========================================
+   Status
+========================================= */
+
+#status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  margin-bottom: 18px;
+
+  padding: 10px 12px;
+
+  border-radius: 12px;
+
+  background: rgba(34,197,94,0.12);
+
+  border: 1px solid rgba(34,197,94,0.25);
+
+  color: #4ade80;
+
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+
+  border-radius: 50%;
+
+  background: #22c55e;
+
+  box-shadow:
+    0 0 10px rgba(34,197,94,0.8);
+}
+
+/* =========================================
+   Result Container
+========================================= */
+
+#result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  max-height: 450px;
+  overflow-y: auto;
+
+  padding-right: 4px;
+}
+
+/* =========================================
+   Issue Card
+========================================= */
+
+.issue {
+  position: relative;
+
+  padding: 14px;
+
+  border-radius: 14px;
+
+  background:
+    rgba(30,41,59,0.78);
+
+  border:
+    1px solid rgba(255,255,255,0.08);
+
+  backdrop-filter: blur(10px);
+
+  transition:
+    transform 0.18s ease,
+    border 0.18s ease,
+    background 0.18s ease;
+}
+
+.issue:hover {
+  transform: translateY(-2px);
+
+  border-color:
+    rgba(167,139,250,0.4);
+
+  background:
+    rgba(30,41,59,0.92);
+}
+
+/* =========================================
+   Issue Types
+========================================= */
+
+.issue.success {
+  border-left: 4px solid #22c55e;
+}
+
+.issue.warning {
+  border-left: 4px solid #f59e0b;
+}
+
+.issue.error {
+  border-left: 4px solid #ef4444;
+}
+
+/* =========================================
+   Issue Title
+========================================= */
+
+.title {
+  margin-bottom: 10px;
+
+  font-size: 15px;
+  font-weight: 700;
+
+  color: #f8fafc;
+
+  line-height: 1.4;
+}
+
+/* =========================================
+   Text
+========================================= */
+
+.issue p,
+.issue div {
+  line-height: 1.55;
+}
+
+.label {
+  color: #93c5fd;
+  font-weight: 600;
+}
+
+/* =========================================
+   Code Blocks
+========================================= */
+
+code {
+  display: inline-block;
+
+  margin-top: 4px;
+  padding: 3px 6px;
+
+  border-radius: 6px;
+
+  background:
+    rgba(0,0,0,0.45);
+
+  border:
+    1px solid rgba(255,255,255,0.08);
+
+  color: #f8fafc;
+
+  font-family:
+    "Fira Code",
+    "Courier New",
+    monospace;
+
+  font-size: 12px;
+}
+
+/* =========================================
+   Empty State
+========================================= */
+
+.empty-state {
+  text-align: center;
+
+  padding: 24px 16px;
+
+  border-radius: 14px;
+
+  background:
+    rgba(255,255,255,0.04);
+
+  border:
+    1px solid rgba(255,255,255,0.06);
+
+  color: #cbd5e1;
+}
+
+.empty-state .emoji {
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+/* =========================================
+   Buttons
+========================================= */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 10px 14px;
+
+  border: none;
+  border-radius: 10px;
+
+  cursor: pointer;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  color: white;
+
+  background:
+    linear-gradient(
+      135deg,
+      #7c3aed,
+      #06b6d4
+    );
+
+  transition:
+    transform 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.button:hover {
+  transform: translateY(-1px);
+  opacity: 0.92;
+}
+
+/* =========================================
+   Toggle Switch
+========================================= */
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 16px;
+
+  padding: 12px;
+
+  border-radius: 12px;
+
+  background:
+    rgba(255,255,255,0.04);
+
+  border:
+    1px solid rgba(255,255,255,0.06);
+}
+
+.toggle-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #e2e8f0;
+}
+
+.switch {
+  position: relative;
+
+  width: 42px;
+  height: 22px;
+}
+
+.switch input {
+  display: none;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+
+  border-radius: 999px;
+
+  background: #334155;
+
+  cursor: pointer;
+
+  transition: 0.2s ease;
+}
+
+.slider::before {
+  content: "";
+
+  position: absolute;
+
+  width: 18px;
+  height: 18px;
+
+  left: 2px;
+  top: 2px;
+
+  border-radius: 50%;
+
+  background: white;
+
+  transition: 0.2s ease;
+}
+
+.switch input:checked + .slider {
+  background: #22c55e;
+}
+
+.switch input:checked + .slider::before {
+  transform: translateX(20px);
+}
+
+/* =========================================
+   Fade Animation
+========================================= */
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.issue,
+.empty-state {
+  animation: fadeIn 0.2s ease;
+}
+.issue.optimization {
+  border-left: 4px solid #8b5cf6;
+}
+/* =========================================
+   Responsive
+========================================= */
+
+@media (max-width: 420px) {
+
+  body {
+    width: 100vw;
+  }
+
+  h2 {
+    font-size: 22px;
+  }
+
+  .issue {
+    padding: 12px;
+  }
+}
