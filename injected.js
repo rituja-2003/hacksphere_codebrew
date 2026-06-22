@@ -323,7 +323,7 @@
 
 window.addEventListener(
   "message",
-  (event) => {
+  async (event) => {
 
     if (event.source !== window) return;
 
@@ -338,20 +338,68 @@ window.addEventListener(
 
     let code = currentModel.getValue();
 
-    code = code.replace(
-      /\blow\s*=\s*mid\s*;/g,
-      "low = mid + 1;"
-    );
+    // Try AI Fix first
+    let fixedCode = null;
+    const targetIssue = event.data?.issue;
+    if (typeof getAIFixedCode === "function") {
+      fixedCode = await getAIFixedCode(code, targetIssue);
+    }
 
-    code = code.replace(
-      /\bhigh\s*=\s*mid\s*;/g,
-      "high = mid - 1;"
-    );
+    if (fixedCode) {
+      // Remove markdown code block syntax if the AI included it
+      fixedCode = fixedCode.replace(/^```[a-zA-Z]*\n?/gm, "").replace(/\n?```$/gm, "");
+      code = fixedCode;
+      console.log("Logic Coach AI fix applied");
+    } else {
+      // Fallback to local hardcoded fixes if AI fails (e.g., 429 Quota Exhausted)
+      if (targetIssue) {
+        let lines = code.split(/\r?\n/);
+        const lineIdx = targetIssue.line - 1;
+        const title = targetIssue.title || "";
+        let lineFixed = false;
 
-    code = code.replace(
-      /<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g,
-      "< $1"
-    );
+        if (title.includes("Assignment used inside condition") && lineIdx >= 0 && lineIdx < lines.length) {
+          lines[lineIdx] = lines[lineIdx].replace(/(?<![=!<>\-+*/%&|^~])=(?![=<>])/g, "===");
+          lineFixed = true;
+        } else if ((title.includes("Array length used inclusively") || title.includes("Off-by-one loop boundary")) && lineIdx >= 0 && lineIdx < lines.length) {
+          lines[lineIdx] = lines[lineIdx].replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
+          lines[lineIdx] = lines[lineIdx].replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.size\s*\(\s*\))/g, "< $1");
+          lineFixed = true;
+        } else if ((title.includes("Binary search lower bound") || title.includes("Binary search may return wrong result")) && lineIdx >= 0 && lineIdx < lines.length) {
+          lines[lineIdx] = lines[lineIdx].replace(/\b(low|left|l)\s*=\s*mid\b/g, "$1 = mid + 1");
+          lineFixed = true;
+        } else if ((title.includes("Binary search upper bound") || title.includes("Binary search correctness risk")) && lineIdx >= 0 && lineIdx < lines.length) {
+          lines[lineIdx] = lines[lineIdx].replace(/\b(high|right|r)\s*=\s*mid\b/g, "$1 = mid - 1");
+          lineFixed = true;
+        } else if (title.includes("Index access with weak boundary proof") && lineIdx >= 0 && lineIdx < lines.length) {
+          // Find parent loop boundary to fix (up to 15 lines above)
+          for (let i = lineIdx; i >= Math.max(0, lineIdx - 15); i--) {
+            if (lines[i] && /<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/.test(lines[i])) {
+              lines[i] = lines[i].replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
+              lineFixed = true;
+              break;
+            }
+          }
+        }
+
+        if (lineFixed) {
+          code = lines.join("\n");
+          console.log(`Logic Coach targeted local fix applied for: ${targetIssue.title}`);
+        } else {
+          // Fallback to global replacements if line number matching fails or doesn't apply
+          code = code.replace(/\blow\s*=\s*mid\s*;/g, "low = mid + 1;")
+                     .replace(/\bhigh\s*=\s*mid\s*;/g, "high = mid - 1;")
+                     .replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
+          console.log("Logic Coach local fix applied (fallback)");
+        }
+      } else {
+        // No target issue provided, run global fallback
+        code = code.replace(/\blow\s*=\s*mid\s*;/g, "low = mid + 1;")
+                   .replace(/\bhigh\s*=\s*mid\s*;/g, "high = mid - 1;")
+                   .replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
+        console.log("Logic Coach local fix applied");
+      }
+    }
 
     replaceEditorCode(code);
 
@@ -359,7 +407,6 @@ window.addEventListener(
       updateAnalysis();
     }, 200);
 
-    console.log("Logic Coach local fix applied");
   }
 );
   // =========================================

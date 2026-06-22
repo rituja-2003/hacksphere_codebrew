@@ -39,7 +39,7 @@
   function clean(line) { return String(line || "").trim(); }
   function stripComments(code) {
     return String(code || "")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, match => match.replace(/[^\r\n]/g, ""))
       .replace(/(^|[^:])\/\/.*$/gm, "$1");
   }
   function add(issues, issue) {
@@ -60,7 +60,7 @@
     const issues = [];
     const lines = safeCode.split(/\r?\n/);
     const compact = safeCode.replace(/\s+/g, " ");
-    const isSQL = /\b(SELECT|FROM|WHERE|JOIN|INSERT|UPDATE|DELETE)\b/i.test(safeCode);
+    const isSQL = /\b(SELECT|INSERT INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/i.test(safeCode);
   
 
     if (!looksLikeCode(safeCode)) {

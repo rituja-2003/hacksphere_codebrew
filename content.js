@@ -200,70 +200,73 @@ setTimeout(() => {
 
     createHealthPanel();
   }
+function switchMainPanelTab(tabName) {
+  const issuesBtn = document.getElementById("logic-open-issues");
+  const quizBtn = document.getElementById("logic-open-quiz");
+  const issuesContainer = document.getElementById("logic-results");
+  const quizContainer = document.getElementById("logic-quiz-content");
+
+  if (!issuesBtn || !quizBtn || !issuesContainer || !quizContainer) return;
+
+  if (tabName === "issues") {
+    currentPanel = "issues";
+    issuesContainer.style.display = "block";
+    quizContainer.style.display = "none";
+    issuesBtn.classList.add("active");
+    quizBtn.classList.remove("active");
+  } else if (tabName === "quiz") {
+    currentPanel = "quiz";
+    issuesContainer.style.display = "none";
+    quizContainer.style.display = "block";
+    quizBtn.classList.add("active");
+    issuesBtn.classList.remove("active");
+    renderQuiz();
+  }
+}
+
 function setupHealthPanelEvents() {
+  const openHealthBtn = document.getElementById("logic-open-health");
+  if (openHealthBtn) {
+    openHealthBtn.onclick = () => {
+      panel.style.display = "none";
+      healthPanel.style.display = "block";
+      currentPanel = "health";
+      renderHealthDashboard();
+    };
+  }
 
-  document.getElementById(
-    "logic-open-health"
-  ).onclick = () => {
+  const healthIssuesBtn = document.getElementById("logic-health-issues");
+  if (healthIssuesBtn) {
+    healthIssuesBtn.onclick = () => {
+      healthPanel.style.display = "none";
+      panel.style.display = "block";
+      switchMainPanelTab("issues");
+    };
+  }
 
-    panel.style.display =
-      "none";
-
-    healthPanel.style.display =
-      "block";
-
-    currentPanel =
-      "health";
-
-    renderHealthDashboard();
-  };
-
-  document.getElementById(
-    "logic-health-issues"
-  ).onclick = () => {
-
-    healthPanel.style.display =
-      "none";
-
-    panel.style.display =
-      "block";
-
-    currentPanel =
-      "issues";
-  };
-
-  document.getElementById(
-    "logic-health-close"
-  ).onclick = () => {
-
-    healthPanel.style.display =
-      "none";
-  };
+  const healthCloseBtn = document.getElementById("logic-health-close");
+  if (healthCloseBtn) {
+    healthCloseBtn.onclick = () => {
+      healthPanel.style.display = "none";
+    };
+  }
 }
 
 function setupQuizEvents() {
+  const quizBtn = document.getElementById("logic-open-quiz");
+  const issuesBtn = document.getElementById("logic-open-issues");
 
-  const quizBtn =
-    document.getElementById(
-      "logic-open-quiz"
-    );
+  if (quizBtn) {
+    quizBtn.onclick = () => {
+      switchMainPanelTab("quiz");
+    };
+  }
 
-  if (!quizBtn) return;
-
-  quizBtn.onclick = () => {
-
-    currentPanel = "quiz";
-
-    document.getElementById(
-      "logic-results"
-    ).style.display = "none";
-
-    document.getElementById(
-      "logic-quiz-content"
-    ).style.display = "block";
-
-    renderQuiz();
-  };
+  if (issuesBtn) {
+    issuesBtn.onclick = () => {
+      switchMainPanelTab("issues");
+    };
+  }
 }
   // =========================================
   // Create Badge
@@ -597,7 +600,14 @@ fixBtn.onclick = () => {
 
   window.postMessage(
     {
-      type: "FIX_CODE"
+      type: "FIX_CODE",
+      issue: {
+        title: issue.title,
+        line: issue.line,
+        fix: issue.fix,
+        snippet: issue.snippet,
+        parameter: issue.parameter
+      }
     },
     window.origin
   );
@@ -615,27 +625,21 @@ fixBtn.onclick = () => {
 card.appendChild(fixBtn);
 
       if (issue.aiExplanation) {
+        const ai = document.createElement("div");
+        ai.className = "logic-ai-box";
 
-  const ai =
-    document.createElement("div");
+        const aiTitle = document.createElement("div");
+        aiTitle.className = "logic-ai-title";
+        aiTitle.textContent = "🤖 AI Explanation";
+        ai.appendChild(aiTitle);
 
-  ai.className =
-    "logic-ai-box";
+        const aiText = document.createElement("div");
+        aiText.className = "logic-ai-text";
+        aiText.textContent = issue.aiExplanation;
+        ai.appendChild(aiText);
 
-  ai.innerHTML = `
-
-    <div class="logic-ai-title">
-      🤖 AI Explanation
-    </div>
-
-    <div class="logic-ai-text">
-      ${issue.aiExplanation}
-    </div>
-
-  `;
-
-  card.appendChild(ai);
-}
+        card.appendChild(ai);
+      }
 
       resultsBox.appendChild(card);
     });
@@ -814,6 +818,28 @@ card.appendChild(fixBtn);
           return;
         }
 
+        if (event.data.type === "BRIDGE_REQUEST") {
+          const { id, action, payload } = event.data;
+          chrome.runtime.sendMessage(
+            {
+              type: "API_CALL",
+              action,
+              payload
+            },
+            (response) => {
+              window.postMessage(
+                {
+                  type: "BRIDGE_RESPONSE",
+                  id,
+                  response: response
+                },
+                window.origin
+              );
+            }
+          );
+          return;
+        }
+
         if (
           event.data.type ===
           "LOGIC_RESULT"
@@ -964,6 +990,13 @@ function renderQuiz() {
       "logic-quiz-content"
     );
 
+  if (!container) return;
+
+  if (currentQuestion >= quizQuestions.length) {
+    showQuizResult();
+    return;
+  }
+
   const q =
     quizQuestions[currentQuestion];
 
@@ -975,22 +1008,11 @@ function renderQuiz() {
       🐍 Python Quiz
     </h3>
 
-    <div>
-      Question ${currentQuestion + 1}
-      / ${quizQuestions.length}
-    </div>
+    <div id="quiz-header-info"></div>
 
-    <p>
-      ${q.question}
-    </p>
+    <p id="quiz-question-text"></p>
 
-    ${
-      q.code
-      ?
-      `<pre>${q.code}</pre>`
-      :
-      ""
-    }
+    <div id="quiz-code-container"></div>
 
     <div id="quiz-options"></div>
 
@@ -1028,6 +1050,16 @@ function renderQuiz() {
   </div>
 
   `;
+
+  document.getElementById("quiz-header-info").textContent = `Question ${currentQuestion + 1} / ${quizQuestions.length}`;
+  document.getElementById("quiz-question-text").textContent = q.question;
+
+  const codeContainer = document.getElementById("quiz-code-container");
+  if (q.code) {
+    const pre = document.createElement("pre");
+    pre.textContent = q.code;
+    codeContainer.appendChild(pre);
+  }
 
   const optionsDiv =
     document.getElementById(
@@ -1086,18 +1118,11 @@ function checkAnswer(index) {
 
   if(index === q.answer){
 
-    result.innerHTML =
-      "✅ Correct";
+    result.textContent = "✅ Correct";
 
   } else {
 
-    result.innerHTML =
-      `
-      ❌ Wrong
-      <br>
-      Correct:
-      ${q.options[q.answer]}
-      `;
+    result.textContent = `❌ Wrong. Correct: ${q.options[q.answer]}`;
   }
 }
 
