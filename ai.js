@@ -1,163 +1,41 @@
-const GEMINI_API_KEY =
-  "AIzaSyAmzO4LjjVA6BEFeIcO9AX14GGFC2HGNtc";
+let msgIdSeq = 0;
 
-async function getAIExplanation(issue) {
-
-  try {
-
-    const prompt = `
-
-You are an expert competitive programming mentor.
-
-Explain this coding logic issue in a beginner-friendly way.
-
-Issue:
-${issue.title}
-
-Why:
-${issue.why}
-
-Detected Code:
-${issue.snippet || "N/A"}
-
-Fix:
-${issue.fix}
-
-Keep response:
-- short
-- educational
-- easy to understand
-- under 80 words
-
-`;
-
-    const response = await fetch(
-
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
-
-      {
-        method: "POST",
-
-        headers: {
-          "Content-Type":
-            "application/json"
-        },
-
-        body: JSON.stringify({
-
-          contents: [
-            {
-              parts: [
-                {
-                  text: prompt
-                }
-              ]
-            }
-          ]
-
-        })
-
+function sendBridgeMessage(action, payload) {
+  console.log(`[Logic Coach] Webpage sending BRIDGE_REQUEST for ${action}`);
+  return new Promise((resolve) => {
+    const id = ++msgIdSeq;
+    const handler = (event) => {
+      if (event.source !== window) return;
+      if (event.data?.type === "BRIDGE_RESPONSE" && event.data?.id === id) {
+        console.log(`[Logic Coach] Webpage received BRIDGE_RESPONSE for ${action}:`, event.data.response);
+        window.removeEventListener("message", handler);
+        resolve(event.data.response);
       }
-    );
-
-    const data =
-      await response.json();
-    console.log(data);
-    if (!response.ok) {
-
-  console.error(
-    "Gemini API Error:",
-    data
-  );
-
-  return (
-    data?.error?.message ||
-    "AI explanation unavailable."
-  );
+    };
+    window.addEventListener("message", handler);
+    window.postMessage({
+      type: "BRIDGE_REQUEST",
+      id,
+      action,
+      payload
+    }, window.origin);
+  });
 }
 
-return (
-
-  data?.candidates?.[0]
-    ?.content?.parts?.[0]
-    ?.text ||
-
-  "AI explanation unavailable."
-);
-
+async function getAIExplanation(issue) {
+  try {
+    return await sendBridgeMessage("getAIExplanation", { issue });
   } catch (error) {
-
-    console.error(
-      "AI Error:",
-      error
-    );
-
-    return (
-      "Failed to generate AI explanation."
-    );
+    console.error("AI Explanation Bridge Error:", error);
+    return "Failed to generate AI explanation.";
   }
 }
 
-async function getAIFixedCode(code) {
-
+async function getAIFixedCode(code, targetIssue) {
   try {
-
-    const prompt = `
-
-You are an expert competitive programming mentor.
-
-Fix ALL logical issues in this code.
-
-Rules:
-- Return ONLY corrected code
-- Do not explain anything
-- Keep original structure if possible
-- Preserve language syntax
-- Do not add markdown
-
-Code:
-${code}
-
-`;
-
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
-      {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json"
-        },
-
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                {
-                  text: prompt
-                }
-              ]
-            }
-          ]
-        })
-      }
-    );
-
-    const data = await response.json();
-
-    return (
-      data?.candidates?.[0]
-        ?.content?.parts?.[0]
-        ?.text || null
-    );
-
+    return await sendBridgeMessage("getAIFixedCode", { code, targetIssue });
   } catch (error) {
-
-    console.error(
-      "AI Fix Error:",
-      error
-    );
-
+    console.error("AI Fix Bridge Error:", error);
     return null;
   }
 }

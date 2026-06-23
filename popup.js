@@ -195,5 +195,30 @@ document.addEventListener(
       }
     );
 
+    // =====================================
+    // API Key Settings Logic
+    // =====================================
+
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const saveKeyBtn = document.getElementById("saveKeyBtn");
+    const saveStatus = document.getElementById("saveStatus");
+
+    // Load saved API Key
+    chrome.storage.sync.get(["GEMINI_API_KEY"], (data) => {
+      if (data.GEMINI_API_KEY) {
+        apiKeyInput.value = data.GEMINI_API_KEY;
+      }
+    });
+
+    saveKeyBtn.addEventListener("click", () => {
+      const key = apiKeyInput.value.trim();
+      chrome.storage.sync.set({ GEMINI_API_KEY: key }, () => {
+        saveStatus.textContent = "API Key saved successfully!";
+        setTimeout(() => {
+          saveStatus.textContent = "";
+        }, 2500);
+      });
+    });
+
   }
 );

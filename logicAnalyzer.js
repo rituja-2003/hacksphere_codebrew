@@ -39,7 +39,7 @@
   function clean(line) { return String(line || "").trim(); }
   function stripComments(code) {
     return String(code || "")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, match => match.replace(/[^\r\n]/g, ""))
       .replace(/(^|[^:])\/\/.*$/gm, "$1");
   }
   function add(issues, issue) {
@@ -60,7 +60,7 @@
     const issues = [];
     const lines = safeCode.split(/\r?\n/);
     const compact = safeCode.replace(/\s+/g, " ");
-    const isSQL = /\b(SELECT|FROM|WHERE|JOIN|INSERT|UPDATE|DELETE)\b/i.test(safeCode);
+    const isSQL = /\b(SELECT|INSERT INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/i.test(safeCode);
   
 
     if (!looksLikeCode(safeCode)) {
@@ -279,10 +279,20 @@ if (isSQL) {
   function findNestedLoop(lines) {
     for (let i = 0; i < lines.length; i++) {
       if (!/\b(for|while)\s*\(/.test(lines[i])) continue;
-      for (let j = i + 1; j < Math.min(i + 12, lines.length); j++) {
-        if (/\b(for|while)\s*\(/.test(lines[j])) {
-          return { line: i + 1, snippet: clean(lines[i]) + "\n" + clean(lines[j]) };
+      let braceCount = 0;
+      let hasOpened = false;
+      for (let j = i; j < Math.min(i + 20, lines.length); j++) {
+        const line = lines[j];
+        for (let char of line) {
+          if (char === '{') { braceCount++; hasOpened = true; }
+          else if (char === '}') { braceCount--; }
         }
+        if (j > i && /\b(for|while)\s*\(/.test(line)) {
+          if (braceCount > 0 || (!hasOpened && j === i + 1)) {
+            return { line: i + 1, snippet: clean(lines[i]) + "\n" + clean(lines[j]) };
+          }
+        }
+        if (hasOpened && braceCount <= 0) break;
       }
     }
     return null;
