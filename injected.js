@@ -407,8 +407,8 @@ window.addEventListener(
         console.log("Logic Coach AI fix applied");
       } else {
         // Last resort global fallback
-        code = code.replace(/\blow\s*=\s*mid\s*;/g, "low = mid + 1;")
-                   .replace(/\bhigh\s*=\s*mid\s*;/g, "high = mid - 1;")
+        code = code.replace(/\b(low|left|l)\s*=\s*mid\b/g, "$1 = mid + 1;")
+                   .replace(/\b(high|right|r)\s*=\s*mid\b/g, "$1 = mid - 1;")
                    .replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
         console.log("Logic Coach global fix applied (last resort)");
       }
