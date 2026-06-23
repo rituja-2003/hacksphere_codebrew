@@ -9,6 +9,7 @@
   }
 
   window.logicCoachLoaded = true;
+  window.currentlyFixingIssueTitle = null;
 
   const quizQuestions = [
 
@@ -202,23 +203,38 @@ setTimeout(() => {
   }
 function switchMainPanelTab(tabName) {
   const issuesBtn = document.getElementById("logic-open-issues");
+  const explainBtn = document.getElementById("logic-open-explain");
   const quizBtn = document.getElementById("logic-open-quiz");
   const issuesContainer = document.getElementById("logic-results");
+  const explainContainer = document.getElementById("logic-explain-content");
   const quizContainer = document.getElementById("logic-quiz-content");
 
-  if (!issuesBtn || !quizBtn || !issuesContainer || !quizContainer) return;
+  if (!issuesBtn || !explainBtn || !quizBtn || !issuesContainer || !explainContainer || !quizContainer) return;
 
   if (tabName === "issues") {
     currentPanel = "issues";
     issuesContainer.style.display = "block";
+    explainContainer.style.display = "none";
     quizContainer.style.display = "none";
     issuesBtn.classList.add("active");
+    explainBtn.classList.remove("active");
     quizBtn.classList.remove("active");
+  } else if (tabName === "explain") {
+    currentPanel = "explain";
+    issuesContainer.style.display = "none";
+    explainContainer.style.display = "block";
+    quizContainer.style.display = "none";
+    explainBtn.classList.add("active");
+    issuesBtn.classList.remove("active");
+    quizBtn.classList.remove("active");
+    renderExplainTab();
   } else if (tabName === "quiz") {
     currentPanel = "quiz";
     issuesContainer.style.display = "none";
+    explainContainer.style.display = "none";
     quizContainer.style.display = "block";
     quizBtn.classList.add("active");
+    explainBtn.classList.remove("active");
     issuesBtn.classList.remove("active");
     renderQuiz();
   }
@@ -255,6 +271,7 @@ function setupHealthPanelEvents() {
 function setupQuizEvents() {
   const quizBtn = document.getElementById("logic-open-quiz");
   const issuesBtn = document.getElementById("logic-open-issues");
+  const explainBtn = document.getElementById("logic-open-explain");
 
   if (quizBtn) {
     quizBtn.onclick = () => {
@@ -265,6 +282,12 @@ function setupQuizEvents() {
   if (issuesBtn) {
     issuesBtn.onclick = () => {
       switchMainPanelTab("issues");
+    };
+  }
+
+  if (explainBtn) {
+    explainBtn.onclick = () => {
+      switchMainPanelTab("explain");
     };
   }
 }
@@ -332,6 +355,13 @@ function setupQuizEvents() {
 </button>
 
 <button
+  id="logic-open-explain"
+  class="logic-switch-btn"
+>
+  Explain
+</button>
+
+<button
   id="logic-open-quiz"
   class="logic-switch-btn"
 >
@@ -357,6 +387,12 @@ function setupQuizEvents() {
       class="logic-results"
     ></div>
     
+    <div
+      id="logic-explain-content"
+      class="logic-results"
+      style="display:none"
+    ></div>
+
     <div
       id="logic-quiz-content"
       class="logic-results"
@@ -588,8 +624,13 @@ function setupQuizEvents() {
 fixBtn.className =
   "logic-fix-btn";
 
-fixBtn.textContent =
-  "→";
+if (window.currentlyFixingIssueTitle === issue.title) {
+  fixBtn.disabled = true;
+  fixBtn.textContent = "…";
+} else {
+  fixBtn.disabled = false;
+  fixBtn.textContent = "→";
+}
 
 fixBtn.onclick = () => {
 
@@ -597,6 +638,8 @@ fixBtn.onclick = () => {
 
   fixBtn.textContent =
     "…";
+
+  window.currentlyFixingIssueTitle = issue.title;
 
   window.postMessage(
     {
@@ -612,34 +655,10 @@ fixBtn.onclick = () => {
     window.origin
   );
 
-  setTimeout(() => {
-
-    fixBtn.disabled = false;
-
-    fixBtn.textContent =
-      "→";
-
-  }, 4000);
+  // The button state will be reset by the FIX_APPLIED message listener
 };
 
 card.appendChild(fixBtn);
-
-      if (issue.aiExplanation) {
-        const ai = document.createElement("div");
-        ai.className = "logic-ai-box";
-
-        const aiTitle = document.createElement("div");
-        aiTitle.className = "logic-ai-title";
-        aiTitle.textContent = "🤖 AI Explanation";
-        ai.appendChild(aiTitle);
-
-        const aiText = document.createElement("div");
-        aiText.className = "logic-ai-text";
-        aiText.textContent = issue.aiExplanation;
-        ai.appendChild(aiText);
-
-        card.appendChild(ai);
-      }
 
       resultsBox.appendChild(card);
     });
@@ -820,6 +839,7 @@ card.appendChild(fixBtn);
 
         if (event.data.type === "BRIDGE_REQUEST") {
           const { id, action, payload } = event.data;
+          console.log(`[Logic Coach] Content script forwarding ${action} to background service worker`);
           chrome.runtime.sendMessage(
             {
               type: "API_CALL",
@@ -827,6 +847,7 @@ card.appendChild(fixBtn);
               payload
             },
             (response) => {
+              console.log(`[Logic Coach] Content script received response from background for ${action}:`, response);
               window.postMessage(
                 {
                   type: "BRIDGE_RESPONSE",
@@ -837,6 +858,14 @@ card.appendChild(fixBtn);
               );
             }
           );
+          return;
+        }
+
+        if (event.data.type === "FIX_APPLIED") {
+          if (window.currentlyFixingIssueTitle === event.data.issueTitle) {
+            window.currentlyFixingIssueTitle = null;
+            renderIssues(latestIssues);
+          }
           return;
         }
 
@@ -1329,6 +1358,60 @@ function(answer) {
           "auto";
       }
     );
+  }
+
+  function renderExplainTab() {
+    const explainContainer = document.getElementById("logic-explain-content");
+    if (!explainContainer) return;
+    
+    if (!latestIssues || latestIssues.length === 0) {
+      explainContainer.innerHTML = `
+        <div class="logic-empty-emoji">✦</div>
+        <div style="text-align: center; color: rgba(255,255,255,0.6);">No logic issues to explain.</div>
+      `;
+      return;
+    }
+
+    let options = latestIssues.map((issue, idx) => `<option value="${idx}" style="background: #1c1c28; color: white;">${issue.title} (Line ${issue.line || '?'})</option>`).join('');
+    
+    explainContainer.innerHTML = `
+      <div style="margin-bottom: 15px;">
+        <select id="logic-explain-select" style="width: 100%; padding: 8px; border-radius: 6px; background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 10px; font-family: inherit;">
+          ${options}
+        </select>
+        <button id="logic-trigger-explain" class="logic-fix-btn" style="width: 100%; border-radius: 6px; padding: 10px; display: block; text-align: center;">Generate AI Explanation</button>
+      </div>
+      <div id="logic-explain-result"></div>
+    `;
+
+    document.getElementById("logic-trigger-explain").onclick = () => {
+      const select = document.getElementById("logic-explain-select");
+      const selectedIssue = latestIssues[select.value];
+      const btn = document.getElementById("logic-trigger-explain");
+      const resultDiv = document.getElementById("logic-explain-result");
+      
+      btn.disabled = true;
+      btn.textContent = "Loading...";
+      resultDiv.innerHTML = "";
+      
+      chrome.runtime.sendMessage(
+        { type: "API_CALL", action: "getAIExplanation", payload: { issue: selectedIssue, code: latestCode } },
+        (response) => {
+          btn.disabled = false;
+          btn.textContent = "Generate AI Explanation";
+          if (response) {
+            resultDiv.innerHTML = `
+              <div class="logic-ai-box">
+                <div class="logic-ai-title">🤖 AI Explanation</div>
+                <div class="logic-ai-text">${response}</div>
+              </div>
+            `;
+          } else {
+            resultDiv.innerHTML = `<div style="color: #ff6b6b; padding: 10px;">Failed to fetch explanation.</div>`;
+          }
+        }
+      );
+    };
   }
 
 })();

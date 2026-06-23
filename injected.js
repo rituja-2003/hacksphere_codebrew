@@ -34,12 +34,21 @@
   function getNestedLoopSnippet(code) {
     const lines = code.split("\n");
     for (let i = 0; i < lines.length; i++) {
-      if (/\b(for|while)\s*\(/.test(lines[i])) {
-        for (let j = i + 1; j < Math.min(i + 12, lines.length); j++) {
-          if (/\b(for|while)\s*\(/.test(lines[j])) {
+      if (!/\b(for|while)\s*\(/.test(lines[i])) continue;
+      let braceCount = 0;
+      let hasOpened = false;
+      for (let j = i; j < Math.min(i + 20, lines.length); j++) {
+        const line = lines[j];
+        for (let char of line) {
+          if (char === '{') { braceCount++; hasOpened = true; }
+          else if (char === '}') { braceCount--; }
+        }
+        if (j > i && /\b(for|while)\s*\(/.test(line)) {
+          if (braceCount > 0 || (!hasOpened && j === i + 1)) {
             return lines[i].trim() + "\n" + lines[j].trim();
           }
         }
+        if (hasOpened && braceCount <= 0) break;
       }
     }
     return "";
@@ -48,10 +57,19 @@
   function findNestedLoopLine(code) {
     const lines = code.split("\n");
     for (let i = 0; i < lines.length; i++) {
-      if (/\b(for|while)\s*\(/.test(lines[i])) {
-        for (let j = i + 1; j < Math.min(i + 12, lines.length); j++) {
-          if (/\b(for|while)\s*\(/.test(lines[j])) return i + 1;
+      if (!/\b(for|while)\s*\(/.test(lines[i])) continue;
+      let braceCount = 0;
+      let hasOpened = false;
+      for (let j = i; j < Math.min(i + 20, lines.length); j++) {
+        const line = lines[j];
+        for (let char of line) {
+          if (char === '{') { braceCount++; hasOpened = true; }
+          else if (char === '}') { braceCount--; }
         }
+        if (j > i && /\b(for|while)\s*\(/.test(line)) {
+          if (braceCount > 0 || (!hasOpened && j === i + 1)) return i + 1;
+        }
+        if (hasOpened && braceCount <= 0) break;
       }
     }
     return null;
@@ -89,9 +107,6 @@
     lastIssueHash = currentHash;
 
     const firstIssue = issues[0];
-
-    firstIssue.aiExplanation =
-      await getAIExplanation(firstIssue);
 
     sendIssues(issues, code, health);
   }
@@ -338,70 +353,70 @@ window.addEventListener(
 
     let code = currentModel.getValue();
 
-    // Try AI Fix first
-    let fixedCode = null;
     const targetIssue = event.data?.issue;
-    if (typeof getAIFixedCode === "function") {
-      fixedCode = await getAIFixedCode(code, targetIssue);
-    }
+    let localFixApplied = false;
 
-    if (fixedCode) {
-      // Remove markdown code block syntax if the AI included it
-      fixedCode = fixedCode.replace(/^```[a-zA-Z]*\n?/gm, "").replace(/\n?```$/gm, "");
-      code = fixedCode;
-      console.log("Logic Coach AI fix applied");
-    } else {
-      // Fallback to local hardcoded fixes if AI fails (e.g., 429 Quota Exhausted)
-      if (targetIssue) {
-        let lines = code.split(/\r?\n/);
-        const lineIdx = targetIssue.line - 1;
-        const title = targetIssue.title || "";
-        let lineFixed = false;
+    // Try Local Offline Fix First to save tokens
+    if (targetIssue) {
+      let lines = code.split(/\r?\n/);
+      const lineIdx = targetIssue.line - 1;
+      const title = targetIssue.title || "";
 
-        if (title.includes("Assignment used inside condition") && lineIdx >= 0 && lineIdx < lines.length) {
-          lines[lineIdx] = lines[lineIdx].replace(/(?<![=!<>\-+*/%&|^~])=(?![=<>])/g, "===");
-          lineFixed = true;
-        } else if ((title.includes("Array length used inclusively") || title.includes("Off-by-one loop boundary")) && lineIdx >= 0 && lineIdx < lines.length) {
-          lines[lineIdx] = lines[lineIdx].replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
-          lines[lineIdx] = lines[lineIdx].replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.size\s*\(\s*\))/g, "< $1");
-          lineFixed = true;
-        } else if ((title.includes("Binary search lower bound") || title.includes("Binary search may return wrong result")) && lineIdx >= 0 && lineIdx < lines.length) {
-          lines[lineIdx] = lines[lineIdx].replace(/\b(low|left|l)\s*=\s*mid\b/g, "$1 = mid + 1");
-          lineFixed = true;
-        } else if ((title.includes("Binary search upper bound") || title.includes("Binary search correctness risk")) && lineIdx >= 0 && lineIdx < lines.length) {
-          lines[lineIdx] = lines[lineIdx].replace(/\b(high|right|r)\s*=\s*mid\b/g, "$1 = mid - 1");
-          lineFixed = true;
-        } else if (title.includes("Index access with weak boundary proof") && lineIdx >= 0 && lineIdx < lines.length) {
-          // Find parent loop boundary to fix (up to 15 lines above)
-          for (let i = lineIdx; i >= Math.max(0, lineIdx - 15); i--) {
-            if (lines[i] && /<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/.test(lines[i])) {
-              lines[i] = lines[i].replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
-              lineFixed = true;
-              break;
-            }
+      if (title.includes("Assignment used inside condition") && lineIdx >= 0 && lineIdx < lines.length) {
+        lines[lineIdx] = lines[lineIdx].replace(/(?<![=!<>\-+*/%&|^~])=(?![=<>])/g, "===");
+        localFixApplied = true;
+      } else if ((title.includes("Array length used inclusively") || title.includes("Off-by-one loop boundary")) && lineIdx >= 0 && lineIdx < lines.length) {
+        lines[lineIdx] = lines[lineIdx].replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
+        lines[lineIdx] = lines[lineIdx].replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.size\s*\(\s*\))/g, "< $1");
+        localFixApplied = true;
+      } else if ((title.includes("Binary search lower bound") || title.includes("Binary search may return wrong result")) && lineIdx >= 0 && lineIdx < lines.length) {
+        lines[lineIdx] = lines[lineIdx].replace(/\b(low|left|l)\s*=\s*mid\b/g, "$1 = mid + 1");
+        localFixApplied = true;
+      } else if ((title.includes("Binary search upper bound") || title.includes("Binary search correctness risk")) && lineIdx >= 0 && lineIdx < lines.length) {
+        lines[lineIdx] = lines[lineIdx].replace(/\b(high|right|r)\s*=\s*mid\b/g, "$1 = mid - 1");
+        localFixApplied = true;
+      } else if (title.includes("Index access with weak boundary proof") && lineIdx >= 0 && lineIdx < lines.length) {
+        // Find parent loop boundary to fix (up to 15 lines above)
+        for (let i = lineIdx; i >= Math.max(0, lineIdx - 15); i--) {
+          if (lines[i] && /<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/.test(lines[i])) {
+            lines[i] = lines[i].replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
+            localFixApplied = true;
+            break;
           }
         }
+      }
 
-        if (lineFixed) {
-          code = lines.join("\n");
-          console.log(`Logic Coach targeted local fix applied for: ${targetIssue.title}`);
-        } else {
-          // Fallback to global replacements if line number matching fails or doesn't apply
-          code = code.replace(/\blow\s*=\s*mid\s*;/g, "low = mid + 1;")
-                     .replace(/\bhigh\s*=\s*mid\s*;/g, "high = mid - 1;")
-                     .replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
-          console.log("Logic Coach local fix applied (fallback)");
-        }
+      if (localFixApplied) {
+        code = lines.join("\n");
+        console.log(`Logic Coach targeted local offline fix applied for: ${targetIssue.title}`);
+      }
+    }
+
+    // Fallback to AI if local offline fix wasn't possible
+    if (!localFixApplied) {
+      console.log("No offline local fix available. Requesting AI fix...");
+      let fixedCode = null;
+      if (typeof getAIFixedCode === "function") {
+        fixedCode = await getAIFixedCode(code, targetIssue);
+      }
+
+      if (fixedCode) {
+        // Remove markdown code block syntax if the AI included it
+        fixedCode = fixedCode.replace(/^```[a-zA-Z]*\n?/gm, "").replace(/\n?```$/gm, "");
+        code = fixedCode;
+        console.log("Logic Coach AI fix applied");
       } else {
-        // No target issue provided, run global fallback
+        // Last resort global fallback
         code = code.replace(/\blow\s*=\s*mid\s*;/g, "low = mid + 1;")
                    .replace(/\bhigh\s*=\s*mid\s*;/g, "high = mid - 1;")
                    .replace(/<=\s*([a-zA-Z_][a-zA-Z0-9_]*\.length)/g, "< $1");
-        console.log("Logic Coach local fix applied");
+        console.log("Logic Coach global fix applied (last resort)");
       }
     }
 
     replaceEditorCode(code);
+
+    window.postMessage({ type: "FIX_APPLIED", issueTitle: targetIssue.title }, window.origin);
 
     setTimeout(() => {
       updateAnalysis();

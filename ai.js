@@ -1,11 +1,13 @@
 let msgIdSeq = 0;
 
 function sendBridgeMessage(action, payload) {
+  console.log(`[Logic Coach] Webpage sending BRIDGE_REQUEST for ${action}`);
   return new Promise((resolve) => {
     const id = ++msgIdSeq;
     const handler = (event) => {
       if (event.source !== window) return;
       if (event.data?.type === "BRIDGE_RESPONSE" && event.data?.id === id) {
+        console.log(`[Logic Coach] Webpage received BRIDGE_RESPONSE for ${action}:`, event.data.response);
         window.removeEventListener("message", handler);
         resolve(event.data.response);
       }

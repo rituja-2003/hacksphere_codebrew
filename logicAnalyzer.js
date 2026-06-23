@@ -279,10 +279,20 @@ if (isSQL) {
   function findNestedLoop(lines) {
     for (let i = 0; i < lines.length; i++) {
       if (!/\b(for|while)\s*\(/.test(lines[i])) continue;
-      for (let j = i + 1; j < Math.min(i + 12, lines.length); j++) {
-        if (/\b(for|while)\s*\(/.test(lines[j])) {
-          return { line: i + 1, snippet: clean(lines[i]) + "\n" + clean(lines[j]) };
+      let braceCount = 0;
+      let hasOpened = false;
+      for (let j = i; j < Math.min(i + 20, lines.length); j++) {
+        const line = lines[j];
+        for (let char of line) {
+          if (char === '{') { braceCount++; hasOpened = true; }
+          else if (char === '}') { braceCount--; }
         }
+        if (j > i && /\b(for|while)\s*\(/.test(line)) {
+          if (braceCount > 0 || (!hasOpened && j === i + 1)) {
+            return { line: i + 1, snippet: clean(lines[i]) + "\n" + clean(lines[j]) };
+          }
+        }
+        if (hasOpened && braceCount <= 0) break;
       }
     }
     return null;

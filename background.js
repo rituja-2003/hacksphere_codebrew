@@ -56,6 +56,9 @@ async function handleApiCall(action, payload) {
   });
 
   const apiKey = data?.GEMINI_API_KEY || "";
+  if (apiKey) {
+    console.log(`[Logic Coach] Invoking Gemini API [action: ${action}] with key: ${apiKey.substring(0, 6)}...${apiKey.substring(apiKey.length - 4)}`);
+  }
   if (!apiKey) {
     console.warn("Gemini API Key is not configured.");
     if (action === "getAIExplanation") {
@@ -65,11 +68,12 @@ async function handleApiCall(action, payload) {
   }
 
   if (action === "getAIExplanation") {
-    const { issue } = payload;
+    const { issue, code } = payload;
     const prompt = `
 You are an expert competitive programming mentor.
 
-Explain this coding logic issue in a beginner-friendly way.
+Explain the specific logic issue in the provided code snippet in a beginner-friendly way.
+CRITICAL RULE: Base your explanation STRICTLY on the "Full Code Context" provided below. Do NOT hallucinate nested loops or structures that do not exist in the code context!
 
 Issue:
 ${issue.title}
@@ -77,8 +81,11 @@ ${issue.title}
 Why:
 ${issue.why}
 
-Detected Code:
+Detected Code Snippet:
 ${issue.snippet || "N/A"}
+
+Full Code Context:
+${code || "N/A"}
 
 Fix:
 ${issue.fix}
@@ -91,7 +98,7 @@ Keep response:
 `;
 
     const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
       {
         method: "POST",
         headers: {
@@ -114,7 +121,7 @@ Keep response:
 
     const resData = await response.json();
     if (!response.ok) {
-      console.error("Gemini API Error:", resData);
+      console.warn("Gemini API Error:", resData);
       return resData?.error?.message || "AI explanation unavailable.";
     }
 
@@ -165,7 +172,7 @@ ${code}
     }
 
     const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
       {
         method: "POST",
         headers: {
@@ -188,7 +195,7 @@ ${code}
 
     const resData = await response.json();
     if (!response.ok) {
-      console.error("Gemini API Error:", resData);
+      console.warn("Gemini API Error:", resData);
       return null;
     }
 
